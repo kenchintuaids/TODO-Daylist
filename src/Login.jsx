@@ -2,13 +2,7 @@ import { useState } from "react";
 import { googleConfigured, requestToken, fetchProfile } from "./lib/google.js";
 import { Rings } from "./components/ui.jsx";
 
-const LAST_KEY = "daybook-last-user";
-const readLast = () => {
-  try { return JSON.parse(localStorage.getItem(LAST_KEY) || "null"); } catch { return null; }
-};
-
 export default function Login({ onSession, theme, onTheme }) {
-  const last = readLast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -16,9 +10,8 @@ export default function Login({ onSession, theme, onTheme }) {
     setBusy(true);
     setError("");
     try {
-      const t = await requestToken({ hint: last && last.email });
+      const t = await requestToken();
       const profile = await fetchProfile(t.token);
-      try { localStorage.setItem(LAST_KEY, JSON.stringify({ email: profile.email, name: profile.name })); } catch { /* private mode */ }
       onSession({ ...profile, token: t.token, expiresAt: t.expiresAt, calendarOk: t.calendarOk });
     } catch (e) {
       setError(e.message || "Sign-in failed.");
@@ -39,10 +32,9 @@ export default function Login({ onSession, theme, onTheme }) {
             {googleConfigured ? (
               <>
                 <p><button className="btn ink" onClick={signIn} disabled={busy}>
-                  {busy ? "Waiting for Google…" : last ? `Continue as ${last.name}` : "Continue with Google"}
+                  {busy ? "Waiting for Google…" : "Continue with Google"}
                 </button></p>
-                {last && <p className="small faint">{last.email}</p>}
-                <p className="small faint">Only Google sign-in is available. Your notebook is saved in this browser, under your Google email.</p>
+                <p className="small faint">Only Google sign-in is available. You stay signed in on this device until you press Sign out. Your notebook is saved in this browser, under your Google email.</p>
               </>
             ) : (
               <>

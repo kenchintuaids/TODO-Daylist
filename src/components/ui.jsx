@@ -78,7 +78,7 @@ export function AreaSelect({ areas, areaId, subId, onChange }) {
   );
 }
 
-/* Binding rings along the top of the notebook. */
+/* Binding rings along the left edge of the notebook. */
 export function Rings() {
   return (
     <div className="rings" aria-hidden="true">

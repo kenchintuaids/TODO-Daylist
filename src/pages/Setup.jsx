@@ -65,6 +65,7 @@ export default function Setup({ data, update, session, google, theme, setTheme, 
         </div>
         <button className="btn" onClick={onSignOut}>Sign out</button>
       </div>
+      {!session.preview && <p className="small faint" style={{ margin: "6px 0 0" }}>You stay signed in on this device until you sign out. Signing out keeps your notebook saved here for next time.</p>}
 
       <div className="h2">Look</div>
       <Seg value={theme} onChange={setTheme} options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
@@ -76,7 +77,7 @@ export default function Setup({ data, update, session, google, theme, setTheme, 
         <p style={{ margin: "8px 0" }}>Connected as {session.email}. Your events show in the Planner, and any task with a time can be added to your calendar from the Today page.</p>
       ) : google.needsReconnect ? (
         <>
-          <p style={{ margin: "8px 0" }}>Your Google session ended (they last about an hour). Reconnect to see and add events again.</p>
+          <p style={{ margin: "8px 0" }}>Google Calendar isn't connected right now (access lasts about an hour and isn't kept after you close the page). Reconnect to see and add events.</p>
           <button className="btn ink" onClick={google.reconnect}>Reconnect Google</button>
         </>
       ) : (
@@ -93,7 +94,7 @@ export default function Setup({ data, update, session, google, theme, setTheme, 
       <div className="h2">Start over</div>
       <div className="row">
         <span className="grow muted small">Clears every habit, task and tick in this notebook and restores the default life areas.</span>
-        <ConfirmBtn onConfirm={() => update(() => emptyData())} ask="Really erase?">Erase notebook</ConfirmBtn>
+        <ConfirmBtn onConfirm={() => update(d => ({ ...emptyData(), notebooks: d.notebooks }))} ask="Really erase?">Erase notebook</ConfirmBtn>
       </div>
     </div>
   );

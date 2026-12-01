@@ -1,0 +1,7 @@
+# Install PyTorch FIRST, using the command from https://pytorch.org (choose Stable / Windows / Pip / your CUDA).
+# That gives you the NVIDIA-GPU build. Then: pip install -r requirements.txt
+transformers>=4.46
+sentencepiece
+protobuf
+fastapi
+uvicorn

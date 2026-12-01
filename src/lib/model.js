@@ -22,7 +22,11 @@ export const defaultAreas = () => [
   area("Prayer", ["Fajr", "Zuhr", "Asr", "Maghrib", "Isha"]),
 ];
 
-export const emptyData = () => ({ v: SCHEMA, habits: [], marks: {}, tasks: [], areas: defaultAreas() });
+export const newNotebook = (title, type) => ({
+  id: makeId(), title, type, pages: type === "journal" ? {} : [""],
+});
+const starterNotebooks = () => [newNotebook("Notes", "notes"), newNotebook("Daily journal", "journal")];
+export const emptyData = () => ({ v: SCHEMA, habits: [], marks: {}, tasks: [], areas: defaultAreas(), notes: [], notebooks: starterNotebooks() });
 
 export function normalizeData(raw) {
   if (!raw || typeof raw !== "object" || raw.v !== SCHEMA) return emptyData();
@@ -32,6 +36,8 @@ export function normalizeData(raw) {
     marks: raw.marks && typeof raw.marks === "object" ? raw.marks : {},
     tasks: Array.isArray(raw.tasks) ? raw.tasks : [],
     areas: Array.isArray(raw.areas) ? raw.areas : defaultAreas(),
+    notes: Array.isArray(raw.notes) ? raw.notes : [],
+    notebooks: Array.isArray(raw.notebooks) ? raw.notebooks : starterNotebooks(),
   };
 }
 

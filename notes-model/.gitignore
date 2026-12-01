@@ -1,0 +1,9 @@
+# Your notes and the model trained on them stay on this computer. Never commit them.
+data/
+model/
+model.prev/
+model.tmp/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

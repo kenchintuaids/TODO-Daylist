@@ -7,6 +7,7 @@ A paper-and-pen notebook for your day.
 - **Negotiable**: the one-off tasks you add day to day. Unfinished ones carry over to the next day.
 - **Plan** page: Plan vs Actual timelines. Your Google Calendar events show up beside them.
 - **Stats**: line chart and bars, streaks, and a breakdown by life area (Studies, Food, Prayer, whatever you set up).
+- **Notes**: paste meeting minutes, get short pointers from a small language model that trains and runs on your own laptop (no API). See `notes-model/README.md`.
 - Google sign-in only, light and dark paper themes, page-turn animation.
 
 ## Run it
@@ -40,6 +41,8 @@ src/pages/           Today, Habits (notebook grid), Planner, Stats, Setup
 src/lib/model.js     habits, tasks, streaks, carry-over
 src/lib/google.js    Google sign-in + Calendar (browser only, no secrets)
 src/lib/doodles.js   the wallpaper doodles
+src/pages/Notes.jsx  meeting minutes to pointers (talks to notes-model/)
+notes-model/         the local Python model: server, training, README
 src/index.css        the paper/ink theme
 ```
 

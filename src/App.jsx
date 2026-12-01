@@ -1,22 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Login from "./Login.jsx";
+import Bookshelf from "./pages/Bookshelf.jsx";
+import PersonalNotebook from "./pages/PersonalNotebook.jsx";
 import Today from "./pages/Today.jsx";
 import Habits from "./pages/Habits.jsx";
 import Planner from "./pages/Planner.jsx";
+import Notes from "./pages/Notes.jsx";
 import Stats from "./pages/Stats.jsx";
 import Setup from "./pages/Setup.jsx";
 import { Rings } from "./components/ui.jsx";
 import { doodleUrl } from "./lib/doodles.js";
 import { drawFavicon } from "./lib/favicon.js";
-import { installFonts } from "./lib/fonts.js";
 import { GoogleAuthError, googleConfigured, requestToken } from "./lib/google.js";
 import { monthOf, todayKey } from "./lib/dates.js";
 import { doneOn, habitsOn, normalizeData, rollTasks } from "./lib/model.js";
-
-
+import { clearSession, loadSession, saveSession } from "./lib/session.js";
 
 const THEME_KEY = "daybook-theme";
-const TABS = [["today", "Today"], ["habits", "Habits"], ["planner", "Plan"], ["stats", "Stats"], ["setup", "Setup"]];
+const TABS = [["today", "Today"], ["habits", "Habits"], ["planner", "Plan"], ["notes", "Notes"], ["stats", "Stats"], ["setup", "Setup"]];
 
 function initialTheme() {
   try {
@@ -31,7 +33,8 @@ export function Shell({ session, theme, onTheme, onSignOut }) {
   const [data, setData] = useState(null);
   const [today, setToday] = useState(todayKey);
   const [clock, setClock] = useState(() => Date.now());
-  const [page, setPage] = useState("today");
+  const [page, setPage] = useState("shelf");
+  const [lastBook, setLastBook] = useState(null);
   const [date, setDateState] = useState(todayKey);
   const [month, setMonthState] = useState(() => monthOf(todayKey()));
   const [turn, setTurn] = useState({ n: 0, dir: "next" });
@@ -98,14 +101,26 @@ export function Shell({ session, theme, onTheme, onSignOut }) {
 
   const update = useCallback((fn) => setData((d) => fn(d)), []);
 
-  const flip = (dir) => setTurn((t) => ({ n: t.n + 1, dir }));
+  const flip = (dir, navigate) => {
+    const changePage = () => {
+      setTurn((t) => ({ n: t.n + 1, dir }));
+      navigate();
+    };
+    if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      changePage();
+      return;
+    }
+    const book = document.documentElement;
+    book.dataset.pageTurn = dir;
+    document.startViewTransition(() => flushSync(changePage));
+  };
   const go = (id) => {
     if (id === page) return;
-    flip(TABS.findIndex((t) => t[0] === id) > TABS.findIndex((t) => t[0] === page) ? "next" : "prev");
-    setPage(id);
+    const dir = TABS.findIndex((t) => t[0] === id) > TABS.findIndex((t) => t[0] === page) ? "next" : "prev";
+    flip(dir, () => setPage(id));
   };
-  const setDate = (k, dir) => { setDateState(k); flip(dir); };
-  const setMonth = (ym, dir) => { setMonthState(ym); flip(dir); };
+  const setDate = (k, dir) => flip(dir, () => setDateState(k));
+  const setMonth = (ym, dir) => flip(dir, () => setMonthState(ym));
 
   /* Google Calendar plumbing */
   const tokenOk = Boolean(auth.token) && clock < auth.expiresAt;
@@ -134,35 +149,64 @@ export function Shell({ session, theme, onTheme, onSignOut }) {
 
   if (!data) return <div className="app"><div className="book"><div className="edge e1" /><div className="sheet"><p className="muted">Opening your notebook…</p></div></div></div>;
 
+  const account = (
+    <div className="who">
+      <span>{session.name}</span>
+      <button className="btn sm" onClick={onTheme}>{theme === "dark" ? "Light" : "Dark"}</button>
+      <button className="btn sm" onClick={onSignOut}>Sign out</button>
+    </div>
+  );
+  if (page === "shelf") return (
+    <div className="app"><div className="shelf-home">
+      <header className="head">
+        <div className="shelf-heading"><h1 className="brand">Daybook</h1><span>Bookshelf</span></div>
+        {account}
+      </header>
+      <Bookshelf data={data} today={today} clock={clock} returnTo={lastBook}
+        onCreate={book => {
+          update(d => ({ ...d, notebooks: [...d.notebooks, book] }));
+          setTurn({ n: 0, dir: "next" });
+          setPage(book.id);
+        }}
+        onOpen={(id, chosenDate) => {
+          if (chosenDate) setDateState(chosenDate);
+          setTurn({ n: 0, dir: "next" });
+          setPage(id);
+        }} />
+    </div></div>
+  );
+
   const nowMin = new Date(clock).getHours() * 60 + new Date(clock).getMinutes();
+  const personal = data.notebooks.find(book => book.id === page);
   let content = null;
-  if (page === "today") content = <Today data={data} update={update} today={today} date={date} setDate={setDate} google={google} goTab={go} />;
+  if (personal) content = <PersonalNotebook book={personal} today={today} update={update} flip={flip} />;
+  else if (page === "today") content = <Today data={data} update={update} today={today} date={date} setDate={setDate} google={google} goTab={go} />;
   else if (page === "habits") content = <Habits data={data} update={update} today={today} month={month} setMonth={setMonth} />;
   else if (page === "planner") content = <Planner data={data} update={update} today={today} date={date} setDate={setDate} nowMin={nowMin} google={google} />;
+  else if (page === "notes") content = <Notes data={data} update={update} today={today} />;
   else if (page === "stats") content = <Stats data={data} today={today} />;
   else content = <Setup data={data} update={update} session={session} google={google} theme={theme} setTheme={(t) => t !== theme && onTheme()} onSignOut={onSignOut} />;
 
   return (
     <div className="app">
-      <div className="book">
+      <div className="book reader" data-book={page}>
         <div className="edge e2" /><div className="edge e1" />
         <Rings />
-        <div className="sheet">
+        <div className={"sheet" + (turn.n === 0 ? " opening-sheet" : "")} data-title={personal?.title || "To do"}>
           <header className="head">
-            <h1 className="brand">Daybook</h1>
-            <div className="who">
-              <span>{session.name}</span>
-              <button className="btn sm" onClick={onTheme}>{theme === "dark" ? "Light" : "Dark"}</button>
-              <button className="btn sm" onClick={onSignOut}>Sign out</button>
+            <div className="shelf-heading">
+              <h1 className="brand">Daybook</h1>
+              <button className="btn sm" autoFocus onClick={() => { setLastBook(personal?.id || "todo"); setPage("shelf"); }}>← Bookshelf</button>
             </div>
+            {account}
           </header>
-          <nav className="tabs" aria-label="Sections">
+          {!personal && <nav className="tabs" aria-label="Sections">
             {TABS.map(([id, label]) => (
               <button key={id} className="tab" aria-current={page === id ? "page" : undefined} onClick={() => go(id)}>{label}</button>
             ))}
-          </nav>
-          <div className="stage">
-            <div key={`${page}:${turn.n}`} className={`turn${turn.dir === "prev" ? " prev" : ""}`}>{content}</div>
+          </nav>}
+          <div className="stage" key={personal?.id || `${page}:${turn.n}`}>
+            <div className={`turn${turn.dir === "prev" ? " prev" : ""}`}>{content}</div>
           </div>
         </div>
       </div>
@@ -172,9 +216,8 @@ export function Shell({ session, theme, onTheme, onSignOut }) {
 
 export default function App() {
   const [theme, setTheme] = useState(initialTheme);
-  const [session, setSession] = useState(null);
+  const [session, setSession] = useState(loadSession);
 
-  useEffect(() => { installFonts(); }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.setProperty("--doodle", doodleUrl(theme));
@@ -185,7 +228,9 @@ export default function App() {
   }, [session]);
 
   const toggle = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
+  const signIn = (s) => { saveSession(s); setSession(s); };
+  const signOut = () => { clearSession(); setSession(null); };
   return session
-    ? <Shell key={session.email} session={session} theme={theme} onTheme={toggle} onSignOut={() => setSession(null)} />
-    : <Login onSession={setSession} theme={theme} onTheme={toggle} />;
+    ? <Shell key={session.email} session={session} theme={theme} onTheme={toggle} onSignOut={signOut} />
+    : <Login onSession={signIn} theme={theme} onTheme={toggle} />;
 }
